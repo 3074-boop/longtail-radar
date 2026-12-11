@@ -19,6 +19,7 @@ import (
 
 	"github.com/kellyh/longtail-radar/internal/api"
 	"github.com/kellyh/longtail-radar/internal/cg"
+	"github.com/kellyh/longtail-radar/internal/mh"
 )
 
 func main() {
@@ -70,6 +71,16 @@ func main() {
 
 	srv := api.New(provider, *demo, apiBase)
 	srv.Minter = minter
+	// Optional: a MultiHopper key unlocks /api/mh/estimate. Keys are environment
+	// bound (mh_test_ = devnet, mh_live_ = mainnet), so the client picks the base.
+	if mhKey := os.Getenv("MULTIHOPPER_API_KEY"); mhKey != "" {
+		mhc := mh.New(mhKey)
+		if base := os.Getenv("MULTIHOPPER_BASE_URL"); base != "" {
+			mhc.BaseURL = strings.TrimRight(base, "/")
+		}
+		srv.MultiHopper = mhc
+		log.Printf("multihopper: %s", mhc.BaseURL)
+	}
 
 	abs, err := filepath.Abs(*webDir)
 	if err != nil {

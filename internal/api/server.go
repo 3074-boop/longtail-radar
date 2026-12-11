@@ -43,9 +43,12 @@ type cached struct {
 type Server struct {
 	Provider Provider
 	Minter   Minter
-	Opt      scan.Options
-	Demo     bool
-	APIBase  func(id string) string
+	// MultiHopper is optional: when nil the estimate endpoint returns 503 and the
+	// rest of the radar behaves exactly as before.
+	MultiHopper MHer
+	Opt         scan.Options
+	Demo        bool
+	APIBase     func(id string) string
 
 	mu   sync.RWMutex
 	data cached
@@ -77,6 +80,7 @@ func (s *Server) Routes(webDir string) http.Handler {
 	mux.HandleFunc("GET /api/signals", s.handleSignals)
 	mux.HandleFunc("GET /api/memo", s.handleMemo)
 	mux.HandleFunc("GET /api/mint", s.handleMint)
+	mux.HandleFunc("GET /api/mh/estimate", s.handleMHEstimate)
 	mux.HandleFunc("GET /api/quote", s.handleQuote)
 	mux.HandleFunc("POST /api/swap", s.handleSwap)
 	mux.Handle("/", http.FileServer(http.Dir(webDir)))
