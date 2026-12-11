@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Long Tail Radar · Solana 长尾异动雷达</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121821; --line:#1f2a37; --ink:#e6edf3; --dim:#8b98a9;
+    --up:#22c55e; --down:#ef4444; --accent:#7c5cff; --warn:#f59e0b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans SC",sans-serif}
+  header{display:flex;align-items:center;gap:16px;padding:14px 22px;border-bottom:1px solid var(--line);background:#0e141b;position:sticky;top:0;z-index:5}
+  header h1{font-size:16px;margin:0;letter-spacing:.3px}
+  header .sub{color:var(--dim);font-size:12px}
+  .spacer{flex:1}
+  .chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--dim)}
+  .chip.demo{color:var(--warn);border-color:#4a3a12;background:#231a06}
+  button{font:inherit;color:inherit;background:#1b2431;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+  button:hover{border-color:#33455c}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,380px);gap:18px;padding:18px 22px 40px;align-items:start}
+  @media (max-width:1180px){main{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .tablewrap{overflow-x:auto}
+  .panel h2{font-size:13px;margin:0;padding:12px 14px;border-bottom:1px solid var(--line);color:var(--dim);font-weight:600;letter-spacing:.4px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #18202b;white-space:nowrap}
+  td.flags{white-space:normal;max-width:200px;min-width:150px}
+  td.sym-cell{max-width:230px;overflow:hidden;text-overflow:ellipsis}
+  th{font-size:11px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.5px;background:#0f151d}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:#161e29}
+  tbody tr.sel{background:#1b2536;box-shadow:inset 2px 0 0 var(--accent)}
+  .sym{font-weight:600}
+  .name{color:var(--dim);font-size:12px;margin-left:6px}
+  .up{color:var(--up)} .down{color:var(--down)}
+  .bar{height:6px;border-radius:3px;background:#1e2836;min-width:70px;overflow:hidden}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,#7c5cff,#22d3ee)}
+  .flag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid #2a3648;color:var(--dim);margin-right:4px}
+  .flag.hot{color:#fda4af;border-color:#5b2330;background:#2a1218}
+  .flag.warn{color:#fcd34d;border-color:#4a3a12;background:#231a06}
+  .memo{padding:14px 16px;font-size:13px}
+  .memo h1{font-size:16px;margin:0 0 8px}
+  .memo h2{font-size:12px;color:var(--dim);margin:16px 0 6px;letter-spacing:.5px;text-transform:uppercase}
+  .memo ul{margin:0;padding-left:18px}
+  .memo li{margin:3px 0}
+  .memo blockquote{margin:0 0 10px;padding:8px 12px;border-left:2px solid var(--accent);background:#161d29;color:var(--dim);border-radius:0 6px 6px 0}
+  .memo code{background:#0e141b;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:12px}
+  .memo a{color:#8ab4ff}
+  .placeholder{color:var(--dim);padding:28px 16px;text-align:center}
+  .exec{border-top:1px solid var(--line);padding:12px 14px;display:grid;gap:8px}
+  .exec .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .exec .pair{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+  input{background:#0e141b;border:1px solid var(--line);border-radius:8px;color:inherit;padding:7px 10px;font:inherit;width:78px}
+  .note{color:var(--dim);font-size:11px}
+  .log{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--dim);word-break:break-all;max-height:120px;overflow:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>Long Tail Radar</h1>
+  <span class="sub">Solana 长尾币种异动雷达 · 数据与判断全程可溯源</span>
+  <span class="spacer"></span>
+  <span id="modeChip" class="chip">connecting…</span>
+  <button id="refresh">重新扫描</button>
+  <button id="connect" class="primary">连接 Phantom</button>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>异动排行 <span id="meta" class="note"></span></h2>
+    <div class="tablewrap"><table>
+      <thead>
+        <tr>
+          <th>#</th><th>币种</th><th>评分</th><th>24h</th><th>成交额</th><th>换手</th><th>量能 z</th><th>标记</th>
+        </tr>
+      </thead>
+      <tbody id="rows"><tr><td colspan="8" class="placeholder">扫描中…</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel">
+    <h2>研究报告</h2>
+    <div id="memo" class="memo"><div class="placeholder">点左侧任意币种，生成带数据溯源的研究备忘录</div></div>
+    <div class="exec">
+      <div class="row">
+        <span class="note">执行（Jupiter 报价 → Phantom 签名）</span>
+        <span class="spacer"></span>
+        <span id="wallet" class="chip">未连接</span>
+      </div>
+      <div id="contract" class="note">未选择币种</div>
+      <div class="row">
+        <span class="pair"><span class="note">投入 USDC</span><input id="amount" type="number" min="1" step="1" value="10" /></span>
+        <span class="pair"><span class="note">滑点</span><input id="slippage" type="number" min="10" max="500" step="10" value="50" /><span class="note">bps</span></span>
+      </div>
+      <div class="row">
+        <button id="quote" disabled>获取报价</button>
+        <button id="send" class="primary" disabled>签名并发送</button>
+      </div>
+      <div id="execLog" class="log"></div>
+      <div class="note">私钥永不离开钱包；服务端只做报价与交易构建，不持有任何资金。</div>
+    </div>
+  </section>
+</main>
+
+<script src="https://unpkg.com/@solana/web3.js@1.95.8/lib/index.iife.min.js"></script>
+<script>
+const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const SOL  = "So11111111111111111111111111111111111111112";
+let mintInfo = null;
+let selected = null, walletPubkey = null, lastQuote = null;
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => n >= 1e9 ? (n/1e9).toFixed(2)+"B" : n >= 1e6 ? (n/1e6).toFixed(2)+"M" : n >= 1e3 ? (n/1e3).toFixed(1)+"K" : n.toFixed(2);
+const pct = (n) => (n>=0?"+":"") + n.toFixed(2) + "%";
+
+async function loadSignals(refresh=false) {
+  const res = await fetch("/api/signals?limit=25" + (refresh ? "&refresh=1" : ""));
+  const data = await res.json();
+  $("modeChip").textContent = data.demo ? "DEMO 数据（合成，非真实行情）" : "LIVE · Coingecko";
+  $("modeChip").className = "chip" + (data.demo ? " demo" : "");
+  $("meta").textContent = `· ${data.count} 条 · ${new Date(data.generated).toLocaleString()}`;
+  const rows = $("rows");
+  if (!data.signals || !data.signals.length) {
+    rows.innerHTML = '<tr><td colspan="8" class="placeholder">暂无信号</td></tr>';
+    return;
+  }
+  rows.innerHTML = data.signals.map((s, i) => {
+    const dir = s.change_24h >= 0 ? "up" : "down";
+    const flags = (s.flags || []).map(f =>
+      `<span class="flag ${/pump|dump/.test(f.code) ? 'hot' : /thin|turnover/.test(f.code) ? 'warn' : ''}">${f.code}</span>`
+    ).join("") || '<span class="note">—</span>';
+    return `<tr data-id="${s.id}">
+      <td>${i+1}</td>
+      <td><span class="sym">${s.symbol.toUpperCase()}</span><span class="name">${s.name}</span></td>
+      <td><div class="row" style="display:flex;align-items:center;gap:8px">
+        <div class="bar"><i style="width:${Math.min(100,s.score)}%"></i></div>
+        <span>${s.score.toFixed(1)}</span></div></td>
+      <td class="${dir}">${pct(s.change_24h)}</td>
+      <td>$${fmt(s.volume_24h)}</td>
+      <td>${s.turnover.toFixed(2)}x</td>
+      <td>${s.volume_zscore ? s.volume_zscore.toFixed(1) : "—"}</td>
+      <td class="flags">${flags}</td>
+    </tr>`;
+  }).join("");
+  rows.querySelectorAll("tr").forEach(tr => tr.addEventListener("click", () => openMemo(tr.dataset.id)));
+}
+
+async function openMemo(id) {
+  document.querySelectorAll("#rows tr").forEach(tr => tr.classList.toggle("sel", tr.dataset.id === id));
+  $("memo").innerHTML = '<div class="placeholder">生成中…</div>';
+  const res = await fetch("/api/memo?id=" + encodeURIComponent(id));
+  const data = await res.json();
+  if (!res.ok) { $("memo").innerHTML = `<div class="placeholder">${data.error || "生成失败"}</div>`; return; }
+  selected = data.signal;
+  $("memo").innerHTML = renderMarkdown(data.markdown);
+  mintInfo = null;
+  try {
+    const mr = await fetch("/api/mint?id=" + encodeURIComponent(id));
+    mintInfo = await mr.json();
+  } catch (e) { mintInfo = {error: e.message}; }
+  if (mintInfo && mintInfo.mint) {
+    $("contract").innerHTML = `${mintInfo.demo ? "DEMO 占位" : "Solana 合约"}：<code>${mintInfo.mint}</code>` +
+      (mintInfo.demo ? ` — ${mintInfo.note}` : "");
+  } else {
+    $("contract").textContent = (mintInfo && (mintInfo.error || mintInfo.note)) || "该币种在 Solana 上没有合约，无法执行";
+  }
+  $("quote").disabled = !(walletPubkey && selected && mintInfo && mintInfo.mint);
+  $("memo").scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+
+function renderMarkdown(md) {
+  const esc = (s) => s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  const lines = esc(md).split("\n");
+  let html = "", list = false;
+  for (let raw of lines) {
+    let line = raw
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
+      .replace(/(^|[^"'>])(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>');
+    if (/^# /.test(line)) { if (list) { html += "</ul>"; list = false; } html += `<h1>${line.slice(2)}</h1>`; continue; }
+    if (/^## /.test(line)) { if (list) { html += "</ul>"; list = false; } html += `<h2>${line.slice(3)}</h2>`; continue; }
+    if (/^> /.test(line)) { if (list) { html += "</ul>"; list = false; } html += `<blockquote>${line.slice(2)}</blockquote>`; continue; }
+    if (/^- /.test(line)) { if (!list) { html += "<ul>"; list = true; } html += `<li>${line.slice(2)}</li>`; continue; }
+    if (!line.trim()) { if (list) { html += "</ul>"; list = false; } continue; }
+    if (list) { html += "</ul>"; list = false; }
+    html += `<p>${line}</p>`;
+  }
+  if (list) html += "</ul>";
+  return html;
+}
+
+async function connect() {
+  const provider = window.phantom?.solana || window.solana;
+  if (!provider) { alert("未检测到 Phantom，请先安装钱包扩展"); return; }
+  try {
+    const resp = await provider.connect();
+    walletPubkey = resp.publicKey.toString();
+    $("wallet").textContent = walletPubkey.slice(0,4) + "…" + walletPubkey.slice(-4);
+    $("connect").textContent = "已连接";
+    $("quote").disabled = !(selected && mintInfo && mintInfo.mint);
+  } catch (e) { alert("连接被拒绝：" + e.message); }
+}
+
+async function getQuote() {
+  if (!selected) return;
+  const amount = Number($("amount").value || 0);
+  if (amount <= 0) return;
+  // USDC 6 位小数
+  const raw = Math.floor(amount * 1e6);
+  const outMint = mintInfo && mintInfo.mint;
+  if (!outMint) return;
+  const url = `/api/quote?inputMint=${USDC}&outputMint=${outMint}&amount=${raw}&slippageBps=${$("slippage").value}`;
+  const res = await fetch(url);
+  const q = await res.json();
+  if (!res.ok) { $("execLog").textContent = q.error || "报价失败"; return; }
+  lastQuote = q;
+  const out = Number(q.outAmount);
+  const human = outMint === SOL ? (out/1e9).toFixed(6) + " SOL"
+    : outMint === USDC ? (out/1e6).toFixed(2) + " USDC"
+    : out + "（目标币最小单位）";
+  $("execLog").textContent = `报价：${amount} USDC → ${human}（路由 ${(q.routePlan||[]).length} 跳，滑点 ${$("slippage").value}bps）`;
+  $("send").disabled = false;
+}
+
+async function signAndSend() {
+  if (!lastQuote || !walletPubkey) return;
+  const provider = window.phantom?.solana || window.solana;
+  $("execLog").textContent = "构建交易…";
+  const res = await fetch("/api/swap", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ quoteResponse: lastQuote, userPublicKey: walletPubkey })
+  });
+  const data = await res.json();
+  if (!res.ok || !data.swapTransaction) { $("execLog").textContent = data.error || "构建失败"; return; }
+  try {
+    const bytes = Uint8Array.from(atob(data.swapTransaction), c => c.charCodeAt(0));
+    const tx = solanaWeb3.VersionedTransaction.deserialize(bytes);
+    const signed = await provider.signTransaction(tx);
+    const conn = new solanaWeb3.Connection("https://api.mainnet-beta.solana.com", "confirmed");
+    const sig = await conn.sendRawTransaction(signed.serialize());
+    $("execLog").textContent = "已发送：" + sig;
+  } catch (e) {
+    $("execLog").textContent = "签名/发送失败：" + e.message;
+  }
+}
+
+$("refresh").addEventListener("click", () => loadSignals(true));
+$("connect").addEventListener("click", connect);
+$("quote").addEventListener("click", getQuote);
+$("send").addEventListener("click", signAndSend);
+loadSignals();
+</script>
+</body>
+</html>
