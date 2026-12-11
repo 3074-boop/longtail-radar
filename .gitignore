@@ -1,0 +1,18 @@
+# binaries and local artifacts
+/radar.exe
+/radar
+*.exe
+
+# local env (never commit keys — the hackathon disqualifies leaked API keys)
+.env
+.env.local
+
+# editor / OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# demo recordings
+/demo/*.mp4
+/demo/*.mov
